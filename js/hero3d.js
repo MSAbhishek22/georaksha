@@ -22,7 +22,7 @@
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  camera.position.set(0, 6.4, 8.6);
+  camera.position.set(0, 5.0, 6.4);
   camera.lookAt(0, 0, 0);
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
   var key = new THREE.DirectionalLight(0xffe6b0, 1.2);
@@ -30,6 +30,7 @@
   scene.add(key);
 
   var world = new THREE.Group();
+  world.scale.set(1.3, 1, 1.3);
   scene.add(world);
 
   /* Extruded ground plane + grid. */
@@ -42,6 +43,28 @@
   var grid = new THREE.GridHelper(7, 14, 0x2a4a63, 0x1d3245);
   grid.position.y = 0.01;
   world.add(grid);
+
+  /* Gentle relief in the ground's corners only — the factor is zero
+   * across the whole patrol/fence area (normalised ellipse < 2.2), so
+   * posts and asset dots stay grounded; the corners rise so the slab
+   * reads as terrain, not a board. */
+  var reliefGeo = new THREE.PlaneGeometry(7.4, 5.2, 44, 32);
+  reliefGeo.rotateX(-Math.PI / 2);
+  var rp = reliefGeo.attributes.position;
+  for (var vi = 0; vi < rp.count; vi++) {
+    var vx = rp.getX(vi), vz = rp.getZ(vi);
+    var e = (vx / 2.95) * (vx / 2.95) + (vz / 2.05) * (vz / 2.05);
+    var f = Math.min(1, Math.max(0, (e - 2.2) / 0.9));
+    f = f * f * (3 - 2 * f);
+    rp.setY(vi, 0.22 * f * (0.6 + 0.4 * Math.sin(vx * 2.1) * Math.cos(vz * 1.7)));
+  }
+  reliefGeo.computeVertexNormals();
+  var relief = new THREE.Mesh(
+    reliefGeo,
+    new THREE.MeshStandardMaterial({ color: 0x182836, roughness: 1 })
+  );
+  relief.position.y = 0.012;
+  world.add(relief);
 
   /* Glowing polygon fence: translucent walls + bright top edge. */
   var fencePts = [

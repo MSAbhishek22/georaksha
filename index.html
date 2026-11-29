@@ -14,9 +14,11 @@
   <div class="wrap header-in">
     <span class="wordmark display">GeoRaksha<span class="dot">.</span></span>
     <span class="chip" id="sourceChip">Source: starting…</span>
-    <span class="chip">Team CFG-5RZN</span>
+    <span class="team-name">Team CFG-5RZN</span>
     <span class="header-spacer"></span>
-    <button class="toggle" id="motionBtn" aria-pressed="false">Motion: full</button>
+    <span class="watch-state" id="watchState"><span class="watch-dot" aria-hidden="true"></span><span id="watchLabel">Watching</span></span>
+    <span class="hdr-clock" id="hdrClock">--:--:--</span>
+    <button class="toggle" id="motionBtn" aria-pressed="false" title="Turn page animation (reveals and motion effects) on or off">Animation: On</button>
   </div>
 </header>
 
@@ -24,24 +26,46 @@
   <!-- HERO -->
   <section class="hero">
     <div class="wrap">
-      <p class="kicker">Geofencing · Real-time alerts</p>
-      <h1>A fence you cannot see, <em>watched all night.</em></h1>
-      <p class="lede">GeoRaksha draws invisible fences on a map — around a yard, a depot, a site
-        gate — and raises an alert the moment a vehicle or a person crosses one, or stops
-        reporting altogether.</p>
-      <div class="hero-actions">
-        <a class="btn primary" href="#watchfloor">Open the watch floor</a>
-        <a class="btn" href="#how">How it works</a>
-      </div>
-      <div class="hero-facts">
-        <span class="chip">The alert rides the same event that crossed the line</span>
-        <span class="chip">Enter · Exit · Silence · Recovered</span>
-        <span class="chip">Polygon and circle zones, drawn by hand</span>
+      <div class="hero-head">
+        <div class="hero-copy">
+          <p class="kicker">Geofencing · Real-time alerts</p>
+          <h1>A fence you cannot see, <em>watched all night.</em></h1>
+          <p class="lede">Draw a fence on the map. The moment a vehicle or a person crosses
+            it — or goes silent — you get an alert.</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#watchfloor">Open the watch floor</a>
+            <a class="btn" href="#how">How it works</a>
+          </div>
+        </div>
+        <div class="stat-strip" role="group" aria-label="Live watch numbers">
+          <div class="stat-cell"><span class="stat-num" id="statZones">0</span><span class="stat-lab">Zones armed</span></div>
+          <div class="stat-cell"><span class="stat-num" id="statAssets">0</span><span class="stat-lab">Assets reporting</span></div>
+          <div class="stat-cell"><span class="stat-num" id="statSilent">0</span><span class="stat-lab">Silent now</span></div>
+          <div class="stat-cell"><span class="stat-num" id="statAlerts">0</span><span class="stat-lab">Alerts tonight</span></div>
+          <p class="stat-note">Live from the sample stream running on this page.</p>
+        </div>
       </div>
       <div class="hero3d-wrap">
         <canvas id="hero3d" aria-label="3D geofence terrain: fenced ground with moving assets and a red breach pulse"></canvas>
-        <p class="hero3d-cap">The watch floor in 3D — a stylised picture, not live data. Fences glow, assets move, a breach pulses red. Drag to look around.</p>
-        <a class="scroll-cue" href="#watchfloor">↓ Scroll — the live watch floor is below</a>
+        <span class="stage-chip">Stylised 3D — sample stream, not live data · Drag to look around</span>
+        <p class="stage-ticker" id="stageTicker">Waiting for the first event…</p>
+      </div>
+      <div class="filter-row" role="group" aria-label="Filter alerts by kind">
+        <span class="filter-lab">Show alerts:</span>
+        <button class="fchip" data-filter="ALL" aria-pressed="true">All</button>
+        <button class="fchip enter" data-filter="ENTER" aria-pressed="false">Enter</button>
+        <button class="fchip exit" data-filter="EXIT" aria-pressed="false">Exit</button>
+        <button class="fchip silence" data-filter="SILENCE" aria-pressed="false">Silence</button>
+        <button class="fchip recovered" data-filter="RECOVERED" aria-pressed="false">Recovered</button>
+      </div>
+      <div class="hero-feed">
+        <div class="hero-feed-head">
+          <h3>Live alerts</h3>
+          <span class="hero-feed-note">Newest first — the same feed as the watch floor below</span>
+        </div>
+        <div class="feed hero-feed-list" id="heroFeed">
+          <p class="feed-empty">No alerts yet. The first crossing or silence will appear here.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -172,7 +196,9 @@
             <span><span class="sw" style="background:#f2b33d"></span>Vehicle</span>
             <span><span class="sw" style="background:#2dd4bf"></span>Person</span>
             <span><span class="sw" style="background:transparent;border:2px solid #2dd4bf"></span>Inside a zone</span>
-            <span><span class="sw" style="background:transparent;border:2px solid #e5484d"></span>Gone silent</span>
+            <span><span class="sw" style="background:#8a8f98"></span>Gone silent</span>
+            <span><span class="sw" style="background:rgba(52,211,153,0.15);border:2px solid #34d399"></span>Zone — all inside reporting</span>
+            <span><span class="sw" style="background:rgba(229,72,77,0.15);border:2px solid #e5484d"></span>Zone — breach</span>
           </div>
           <p class="ticker" id="ticker">Waiting for the first event…</p>
         </div>

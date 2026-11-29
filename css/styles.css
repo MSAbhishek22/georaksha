@@ -8,7 +8,10 @@
   --panel-2: #171c28;
   --line: rgba(255, 255, 255, 0.09);
   --text: #e8e6df;
-  --muted: #9a97a3;
+  --dim: #c3cedf;
+  --muted: #a7b0c2;
+  --green: #34d399;
+  --grey: #8a8f98;
   --amber: #f2b33d;
   --red: #e5484d;
   --teal: #2dd4bf;
@@ -61,7 +64,24 @@ header.site {
   padding: 3px 10px; white-space: nowrap;
 }
 .chip.sample { color: var(--amber); border-color: rgba(242, 179, 61, 0.55); }
+.team-name { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .header-spacer { flex: 1; }
+.watch-state {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--dim); white-space: nowrap;
+}
+.watch-dot {
+  width: 9px; height: 9px; border-radius: 50%; background: var(--green);
+  animation: watch-pulse 2.4s ease-in-out infinite;
+}
+.watch-state.paused { color: var(--amber); }
+.watch-state.paused .watch-dot { background: var(--amber); animation: none; }
+@keyframes watch-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.hdr-clock {
+  font-family: ui-monospace, Menlo, monospace; font-size: 13px;
+  font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap;
+}
 
 /* ---------- buttons & controls ---------- */
 button, .btn {
@@ -97,16 +117,31 @@ section { padding: 72px 0; }
   color: var(--amber); margin: 0 0 14px;
 }
 h2.section-title { font-size: 32px; margin-bottom: 14px; }
-.section-lede { color: var(--muted); max-width: 68ch; margin: 0 0 34px; }
+.section-lede { color: var(--dim); max-width: 68ch; margin: 0 0 34px; }
 
-.hero { padding: 88px 0 64px; }
-.hero h1 { font-size: 44px; max-width: 18ch; }
+.hero { padding: 30px 0 28px; }
+.hero-head {
+  display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: start;
+}
+.hero h1 { font-size: 44px; max-width: 26ch; }
 .hero h1 em { font-style: normal; color: var(--amber); }
-.hero .lede { color: var(--muted); font-size: 20px; max-width: 56ch; margin: 20px 0 30px; }
+.hero .lede { color: var(--dim); font-size: 20px; max-width: 46ch; margin: 16px 0 24px; }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .hero-actions .btn, .hero-actions button { font-size: 16px; padding: 12px 20px; }
-.hero-facts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 34px; }
-.hero-facts .chip { font-size: 14px; padding: 6px 14px; }
+
+/* live stat strip (numbers come from the running stream, via app.js) */
+.stat-strip {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-l); padding: 18px 20px;
+}
+.stat-cell { display: flex; flex-direction: column; gap: 2px; }
+.stat-num {
+  font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.stat-lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
 
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .card {
@@ -114,7 +149,7 @@ h2.section-title { font-size: 32px; margin-bottom: 14px; }
   border-radius: var(--radius-l); padding: 22px;
 }
 .card h3 { margin: 0 0 8px; font-size: 20px; font-family: Georgia, serif; }
-.card p { margin: 0; color: var(--muted); font-size: 14px; }
+.card p { margin: 0; color: var(--dim); font-size: 14px; }
 .card .num {
   font-family: ui-monospace, Menlo, monospace; color: var(--amber);
   font-size: 14px; display: block; margin-bottom: 12px;
@@ -129,7 +164,7 @@ h2.section-title { font-size: 32px; margin-bottom: 14px; }
   border: 1px solid var(--line); border-radius: var(--radius-l); padding: 18px;
 }
 .pipe-step b { display: block; font-size: 16px; margin-bottom: 4px; }
-.pipe-step span { color: var(--muted); font-size: 14px; }
+.pipe-step span { color: var(--dim); font-size: 14px; }
 .pipe-arrow { align-self: center; color: var(--amber); font-size: 20px; }
 
 /* ---------- watch floor (the app) ---------- */
@@ -193,7 +228,7 @@ canvas#map {
 }
 .alert .ahead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .alert .atime { font-size: 12px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
-.alert .atext { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.alert .atext { color: var(--dim); font-size: 14px; margin-top: 2px; }
 .stamp {
   font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
   padding: 2px 8px; border-radius: var(--radius-s); border: 1.5px solid currentColor;
@@ -213,11 +248,11 @@ canvas#map {
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 22px; }
 .stat .big { font-size: 32px; font-family: Georgia, serif; color: var(--amber); display: block; }
-.stat p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.stat p { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
 
 /* footer */
 footer.site { border-top: 1px solid var(--line); padding: 40px 0 56px; }
-footer.site p { color: var(--muted); font-size: 14px; max-width: 68ch; }
+footer.site p { color: var(--dim); font-size: 14px; max-width: 68ch; }
 footer.site .fine { font-size: 12px; }
 
 /* reveal (only when JS + motion are both on) */
@@ -228,10 +263,11 @@ html.js-motion .reveal.in {
 }
 html[data-motion="reduced"] .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
 html[data-motion="reduced"] * { transition: none !important; }
+html[data-motion="reduced"] .watch-dot { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  * { transition: none !important; }
+  * { transition: none !important; animation: none !important; }
   .reveal { opacity: 1 !important; transform: none !important; }
 }
 
@@ -241,15 +277,65 @@ html[data-motion="reduced"] * { transition: none !important; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .cards { grid-template-columns: 1fr; }
 }
+@media (max-width: 900px) {
+  .hero-head { grid-template-columns: 1fr; gap: 22px; }
+  #hero3d { height: 320px; }
+}
 @media (max-width: 620px) {
   .floor { grid-template-columns: 1fr; }
   .hero h1 { font-size: 32px; }
   h2.section-title { font-size: 24px; }
   section { padding: 52px 0; }
+  .hero { padding: 24px 0; }
+  #hero3d { height: 280px; }
+  .hdr-clock { display: none; }
 }
 
-/* 3D hero (Wave 2A audit fix). */
-.hero3d-wrap { margin-top: 36px; max-width: 880px; }
-#hero3d { width: 100%; height: 360px; display: block; border-radius: 14px; background: radial-gradient(circle at 50% 35%, #16283a, #0b1520 75%); }
-.hero3d-cap { color: var(--muted); margin: 12px 0 8px; }
-.scroll-cue { color: var(--amber); font-weight: 700; text-decoration: none; }
+/* 3D stage — full container width, honesty chip and latest-event
+   ticker overlaid on the panel itself. */
+.hero3d-wrap { margin-top: 22px; position: relative; }
+#hero3d { width: 100%; height: 400px; display: block; border-radius: 14px; background: radial-gradient(circle at 50% 35%, #16283a, #0b1520 75%); }
+.stage-chip {
+  position: absolute; top: 12px; left: 12px; z-index: 3;
+  font-size: 12px; color: var(--dim);
+  background: rgba(11, 14, 19, 0.85); border: 1px solid rgba(242, 179, 61, 0.55);
+  border-radius: 999px; padding: 4px 11px; pointer-events: none;
+}
+.stage-ticker {
+  position: absolute; left: 12px; bottom: 12px; z-index: 3; margin: 0;
+  max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--text);
+  background: rgba(11, 14, 19, 0.85); border: 1px solid var(--line);
+  border-radius: var(--radius-s); padding: 6px 11px; pointer-events: none;
+}
+
+/* alert-kind filter chips — filter BOTH the hero feed and the
+   watch-floor feed (wired in app.js). */
+.filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.filter-lab { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.fchip { font-size: 13px; padding: 5px 13px; border-radius: 999px; }
+.fchip[aria-pressed="true"] { background: rgba(242, 179, 61, 0.16); border-color: rgba(242, 179, 61, 0.75); color: var(--amber); }
+.fchip.enter[aria-pressed="true"] { background: rgba(45, 212, 191, 0.14); border-color: rgba(45, 212, 191, 0.7); color: var(--teal); }
+.fchip.silence[aria-pressed="true"] { background: rgba(229, 72, 77, 0.14); border-color: rgba(229, 72, 77, 0.7); color: #ff9d9f; }
+.fchip.recovered[aria-pressed="true"] { background: rgba(45, 212, 191, 0.14); border-color: rgba(45, 212, 191, 0.7); color: var(--teal); }
+
+/* hero alert feed — same alerts as the watch floor, one line each. */
+.hero-feed {
+  margin-top: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-l); padding: 12px 16px 6px;
+}
+.hero-feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.hero-feed-head h3 {
+  margin: 0; font-size: 14px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 600;
+}
+.hero-feed-note { font-size: 12px; color: var(--muted); }
+.hero-feed-list { max-height: 118px; overflow-y: auto; margin-top: 6px; }
+.hrow {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.hrow:last-child { border-bottom: none; }
+.hrow .htext { flex: 1; color: var(--dim); }
+.hrow .hstate { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.hrow .atime { font-size: 12px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }

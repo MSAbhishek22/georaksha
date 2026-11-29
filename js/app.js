@@ -48,6 +48,8 @@
   var trails = new Map();      // assetId -> [{lat, lon}, ...] (max 24)
   var assetDefs = new Map();   // assetId -> {kind, label}
   var alertCounts = { ENTER: 0, EXIT: 0, SILENCE: 0, RECOVERED: 0 };
+  var lastZoneAlert = {};      // zoneId -> 'EXIT' (cleared by a later ENTER)
+  var feedFilter = 'ALL';      // hero filter chips: ALL | ENTER | EXIT | SILENCE | RECOVERED
   var silenceMs = 20000;
   var running = false;
   var drawMode = 'idle';       // 'idle' | 'polygon' | 'circle'
@@ -61,6 +63,8 @@
   var ctx = canvas.getContext('2d');
   var hintEl = $('mapHint');
   var feedEl = $('feed');
+  var heroFeedEl = $('heroFeed');
+  var stageTickerEl = $('stageTicker');
   var tickerEl = $('ticker');
 
   function fmtTime(ts) {
@@ -126,12 +130,21 @@
       running = false;
     }
     $('pauseBtn').textContent = running ? 'Pause stream' : 'Start stream';
+    renderWatchState();
   }
 
   function stopStream() {
     if (adapter) adapter.stop();
     running = false;
     $('pauseBtn').textContent = 'Start stream';
+    renderWatchState();
+  }
+
+  function renderWatchState() {
+    var ws = $('watchState');
+    if (!ws) return;
+    ws.classList.toggle('paused', !running);
+    $('watchLabel').textContent = running ? 'Watching' : 'Paused';
   }
 
   function onStreamEvent(ev) {
@@ -151,25 +164,116 @@
       (ev.speedKph != null ? ev.speedKph + ' km/h · ' : '') + fmtTime(ev.ts);
     renderAssets();
     renderZoneList();
+    renderHeroStats();
+  }
+
+  function alertText(alert) {
+    if (alert.type === 'ENTER') return esc(alert.assetId) + ' entered ' + esc(alert.zoneName);
+    if (alert.type === 'EXIT') return esc(alert.assetId) + ' left ' + esc(alert.zoneName);
+    if (alert.type === 'SILENCE') return esc(alert.assetId) + ' has gone silent — no report for ' + Math.round(silenceMs / 1000) + ' s';
+    return esc(alert.assetId) + ' is reporting again';
+  }
+
+  function alertStateWord(alert) {
+    if (alert.type === 'ENTER') return 'inside now';
+    if (alert.type === 'EXIT') return 'outside now';
+    if (alert.type === 'SILENCE') return 'not reporting';
+    return 'reporting again';
   }
 
   function pushAlert(alert) {
     alertCounts[alert.type] = (alertCounts[alert.type] || 0) + 1;
     renderCounts();
+    if (alert.zoneId) {
+      if (alert.type === 'EXIT') lastZoneAlert[alert.zoneId] = 'EXIT';
+      else if (alert.type === 'ENTER') delete lastZoneAlert[alert.zoneId];
+    }
+    var text = alertText(alert);
+    var cls = alert.type.toLowerCase();
+
+    // watch-floor feed
     var empty = feedEl.querySelector('.feed-empty');
     if (empty) empty.remove();
     var div = document.createElement('div');
-    div.className = 'alert ' + alert.type.toLowerCase();
-    var text;
-    if (alert.type === 'ENTER') text = esc(alert.assetId) + ' entered ' + esc(alert.zoneName);
-    else if (alert.type === 'EXIT') text = esc(alert.assetId) + ' left ' + esc(alert.zoneName);
-    else if (alert.type === 'SILENCE') text = esc(alert.assetId) + ' has gone silent — no report for ' + Math.round(silenceMs / 1000) + ' s';
-    else text = esc(alert.assetId) + ' is reporting again';
-    div.innerHTML = '<div class="ahead"><span class="stamp ' + alert.type.toLowerCase() + '">' +
+    div.className = 'alert ' + cls;
+    div.setAttribute('data-type', alert.type);
+    div.innerHTML = '<div class="ahead"><span class="stamp ' + cls + '">' +
       alert.type + '</span><span class="atime">' + fmtTime(alert.ts) + '</span></div>' +
       '<div class="atext">' + text + '</div>';
     feedEl.prepend(div);
     while (feedEl.children.length > 60) feedEl.removeChild(feedEl.lastChild);
+
+    // hero feed — the same alert, one line
+    if (heroFeedEl) {
+      var hempty = heroFeedEl.querySelector('.feed-empty');
+      if (hempty) hempty.remove();
+      var row = document.createElement('div');
+      row.className = 'hrow ' + cls;
+      row.setAttribute('data-type', alert.type);
+      row.innerHTML = '<span class="stamp ' + cls + '">' + alert.type + '</span>' +
+        '<span class="htext">' + text + '</span>' +
+        '<span class="hstate">' + alertStateWord(alert) + '</span>' +
+        '<span class="atime">' + fmtTime(alert.ts) + '</span>';
+      heroFeedEl.prepend(row);
+      while (heroFeedEl.children.length > 30) heroFeedEl.removeChild(heroFeedEl.lastChild);
+    }
+
+    // stage ticker — the latest event as one sentence
+    if (stageTickerEl) {
+      var sentence;
+      if (alert.type === 'ENTER') sentence = alert.assetId + ' entered ' + alert.zoneName;
+      else if (alert.type === 'EXIT') sentence = alert.assetId + ' left ' + alert.zoneName;
+      else if (alert.type === 'SILENCE') {
+        sentence = alert.assetId + ' went silent';
+        var st = monitor ? monitor.state() : { assets: {} };
+        var za = st.assets[alert.assetId];
+        if (za && za.insideZones.length) {
+          var z0 = zones.find(function (zz) { return zz.id === za.insideZones[0]; });
+          if (z0) sentence += ' inside ' + z0.name;
+        }
+      } else sentence = alert.assetId + ' is reporting again';
+      stageTickerEl.textContent = sentence + ' · ' + fmtTime(alert.ts);
+    }
+
+    applyFilter();
+    renderHeroStats();
+  }
+
+  // ---------- hero stat strip + alert filter ----------
+  function renderHeroStats() {
+    var st = monitor ? monitor.state() : { assets: {} };
+    var silent = 0;
+    Object.keys(st.assets).forEach(function (id) { if (st.assets[id].silent) silent += 1; });
+    var total = 0;
+    Object.keys(alertCounts).forEach(function (k) { total += alertCounts[k]; });
+    var z = $('statZones'), a = $('statAssets'), s = $('statSilent'), n = $('statAlerts');
+    if (z) z.textContent = zones.length;
+    if (a) a.textContent = latest.size;
+    if (s) s.textContent = silent;
+    if (n) n.textContent = total;
+  }
+
+  function applyFilter() {
+    [feedEl, heroFeedEl].forEach(function (list) {
+      if (!list) return;
+      Array.prototype.forEach.call(list.children, function (row) {
+        var t = row.getAttribute && row.getAttribute('data-type');
+        if (!t) return;
+        row.style.display = (feedFilter === 'ALL' || t === feedFilter) ? '' : 'none';
+      });
+    });
+  }
+
+  function wireFilterChips() {
+    document.querySelectorAll('.fchip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        feedFilter = chip.getAttribute('data-filter');
+        document.querySelectorAll('.fchip').forEach(function (c) {
+          c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
+        });
+        applyFilter();
+      });
+    });
   }
 
   function renderCounts() {
@@ -282,8 +386,22 @@
     });
     ctx.setLineDash([]);
 
-    // zones
-    zones.forEach(function (z) { drawZone(z, 'rgba(45,212,191,0.13)', '#2dd4bf'); });
+    // zones — edge colour carries the zone's state, from engine state only:
+    // red = breach (a silent asset inside, or an exit not yet answered by an
+    // enter), soft green = every asset inside is reporting, teal = neutral.
+    var stForZones = monitor ? monitor.state() : { assets: {} };
+    zones.forEach(function (z) {
+      var insideIds = Object.keys(stForZones.assets).filter(function (id) {
+        return stForZones.assets[id].insideZones.indexOf(z.id) !== -1;
+      });
+      var anySilent = insideIds.some(function (id) { return stForZones.assets[id].silent; });
+      var state = 'neutral';
+      if (anySilent || lastZoneAlert[z.id] === 'EXIT') state = 'breach';
+      else if (insideIds.length) state = 'quiet';
+      if (state === 'breach') drawZone(z, 'rgba(229,72,77,0.12)', '#e5484d', '#ff9d9f', ' · BREACH');
+      else if (state === 'quiet') drawZone(z, 'rgba(52,211,153,0.12)', '#34d399', '#34d399', ' · ALL QUIET');
+      else drawZone(z, 'rgba(45,212,191,0.13)', '#2dd4bf', 'rgba(45,212,191,0.95)', '');
+    });
     // draft polygon
     if (drawMode === 'polygon' && draftPoints.length) {
       ctx.strokeStyle = '#f2b33d'; ctx.fillStyle = '#f2b33d'; ctx.lineWidth = 2;
@@ -321,14 +439,14 @@
       var inside = a && a.insideZones.length > 0;
       if (silent) {
         var alpha = reducedMotion ? 0.85 : 0.45 + 0.35 * Math.sin(now / 320);
-        ctx.strokeStyle = 'rgba(229,72,77,' + alpha.toFixed(2) + ')';
+        ctx.strokeStyle = 'rgba(160,165,175,' + alpha.toFixed(2) + ')';
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(q.x, q.y, 13, 0, Math.PI * 2); ctx.stroke();
       } else if (inside) {
         ctx.strokeStyle = 'rgba(45,212,191,0.9)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = ev.kind === 'person' ? '#2dd4bf' : '#f2b33d';
+      ctx.fillStyle = silent ? '#8a8f98' : (ev.kind === 'person' ? '#2dd4bf' : '#f2b33d');
       ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0b0e13';
       ctx.beginPath(); ctx.arc(q.x, q.y, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -338,7 +456,7 @@
     });
   }
 
-  function drawZone(z, fill, stroke) {
+  function drawZone(z, fill, stroke, labelColor, labelSuffix) {
     ctx.beginPath();
     if (z.type === 'polygon') {
       z.points.forEach(function (p, idx) {
@@ -355,9 +473,9 @@
     // zone label
     var anchor = z.type === 'polygon' ? z.points[0] : z.center;
     var q = project(anchor);
-    ctx.fillStyle = 'rgba(45,212,191,0.95)';
+    ctx.fillStyle = labelColor;
     ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillText(z.name.toUpperCase(), q.x + 6, q.y - 6);
+    ctx.fillText(z.name.toUpperCase() + (labelSuffix || ''), q.x + 6, q.y - 6);
   }
 
   // ---------- hint ----------
@@ -395,17 +513,23 @@
       stopStream();
       latest.clear(); trails.clear();
       alertCounts = { ENTER: 0, EXIT: 0, SILENCE: 0, RECOVERED: 0 };
+      lastZoneAlert = {};
       feedEl.innerHTML = '<p class="feed-empty">No alerts yet. Alerts appear here the moment the engine sees a crossing or a silence.</p>';
+      if (heroFeedEl) heroFeedEl.innerHTML = '<p class="feed-empty">No alerts yet. The first crossing or silence will appear here.</p>';
+      if (stageTickerEl) stageTickerEl.textContent = 'Waiting for the first event…';
       renderCounts();
       buildWorld();
       renderZoneList(); renderAssets();
       tickerEl.textContent = 'Waiting for the first event…';
+      renderHeroStats();
       startStream();
     });
     $('clearFeedBtn').addEventListener('click', function () {
       feedEl.innerHTML = '<p class="feed-empty">Feed cleared. New alerts will appear here.</p>';
+      if (heroFeedEl) heroFeedEl.innerHTML = '<p class="feed-empty">Feed cleared. New alerts will appear here.</p>';
       alertCounts = { ENTER: 0, EXIT: 0, SILENCE: 0, RECOVERED: 0 };
       renderCounts();
+      renderHeroStats();
     });
     $('drawPolyBtn').addEventListener('click', function () {
       setDrawMode(drawMode === 'polygon' ? 'idle' : 'polygon');
@@ -468,7 +592,7 @@
     document.documentElement.setAttribute('data-motion', reducedMotion ? 'reduced' : 'full');
     var btn = $('motionBtn');
     btn.setAttribute('aria-pressed', reducedMotion ? 'true' : 'false');
-    btn.textContent = reducedMotion ? 'Motion: reduced' : 'Motion: full';
+    btn.textContent = reducedMotion ? 'Animation: Off' : 'Animation: On';
     if (!reducedMotion) document.documentElement.classList.add('js-motion');
     else document.documentElement.classList.remove('js-motion');
   }
@@ -491,18 +615,28 @@
   // ---------- boot ----------
   buildWorld();
   wireControls();
+  wireFilterChips();
   applyMotionPref();
   renderZoneList();
   renderAssets();
   renderCounts();
+  renderHeroStats();
   hint(HINT_IDLE, false);
   startStream();
   initReveal();
+
+  function tickClock() {
+    var el = $('hdrClock');
+    if (el) el.textContent = fmtTime(Date.now());
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
 
   setInterval(function () { drawMap(Date.now()); }, 200);
   setInterval(function () {
     if (!running || !monitor) return;
     monitor.checkSilence(Date.now()).forEach(pushAlert);
     renderAssets();
+    renderHeroStats();
   }, 1000);
 })();
