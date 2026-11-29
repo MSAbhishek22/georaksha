@@ -31,6 +31,10 @@
         <a class="btn ghost" href="#how">How it works</a>
         <span class="stage-chip">Stylised 3D — sample stream, not live data · Drag to look around</span>
       </div>
+      <p class="plate-judge"><span class="judge-lab">Judging?</span> No account, nothing to
+        install. Watch the floor, filter the field log with the kind and zone chips, and click
+        any log line — the map finds its zone. Below, the watch floor lets you draw your own
+        fence and judge it yourself.</p>
     </div>
     <div class="cluster">
       <span class="chip" id="sourceChip">Source: starting…</span>
@@ -267,6 +271,82 @@
           <p>That is all that changes to run on the Condense generator at the
             event. The engine, the zones and the alerts stay as they are.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="band">
+    <div class="wrap-wide">
+      <p class="kicker reveal">Results</p>
+      <h2 class="section-title reveal">What the checks actually cover</h2>
+      <p class="section-lede reveal">Method: two plain Node test files in the repo, no
+        framework — <span class="mono">node tests/engine.test.js</span> and
+        <span class="mono">node tests/pipeline.test.js</span>. They run against the same
+        engine file this page loads. 26 checks, all passing.</p>
+      <div class="stats">
+        <div class="stat reveal">
+          <span class="big">20 / 20</span>
+          <p>Engine checks — real geometry (haversine distance, point-in-polygon
+            including points on an edge or a corner), crossings that fire once,
+            overlapping zones judged separately, silence flagged once and cleared
+            on recovery, malformed reports ignored instead of crashing.</p>
+        </div>
+        <div class="stat reveal">
+          <span class="big">6 / 6</span>
+          <p>Pipeline checks — the sample stream runs through the engine for 150
+            simulated seconds, 564 position reports, and the full story fires:
+            enter, exit, silence, recovered.</p>
+        </div>
+        <div class="stat reveal">
+          <span class="big">4 kinds</span>
+          <p>Every alert kind the product raises — ENTER, EXIT, SILENCE, RECOVERED —
+            is exercised end to end by the pipeline checks, not just drawn in
+            the feed.</p>
+        </div>
+        <div class="stat reveal">
+          <span class="big">Same moment</span>
+          <p>When the engine raises an alert on this page, the fence on the 3D
+            terrain flashes the event's colour and a ripple lands on that zone —
+            driven by the alert itself, verified on the live build.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST LIMITS -->
+  <section id="limits" class="band">
+    <div class="wrap-wide">
+      <p class="kicker reveal">Honest limits</p>
+      <h2 class="section-title reveal">What this page is — and is not</h2>
+      <div class="cards">
+        <article class="card reveal">
+          <span class="num">Limit 1</span>
+          <h3>The stream here is a sample</h3>
+          <p>Every position on this public page comes from a sample generator that
+            mimics the shape of the organisers' data, labelled on the terrain, in
+            the header chip and beside the feed. Nothing on this page is live
+            Condense or Kafka data, and nothing is presented as if it were.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">Limit 2</span>
+          <h3>Condense is not connected — yet</h3>
+          <p>At the event, the same engine runs on the organisers' Condense stream.
+            The swap is one documented config block in <span class="mono">js/app.js</span>
+            (STREAM_CONFIG — source, URL, mode, and one message-mapping function);
+            the adapter that speaks to it is already written, and the steps are in
+            the repo's CONDENSE_HOOKUP.md. The organisers assign the workspace —
+            there is no self-sign-up — so this public build has not been connected,
+            and does not claim to be.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">Limit 3</span>
+          <h3>A schematic, and the alert is where it ends</h3>
+          <p>The map is a schematic plot, not a street map, and the terrain above is
+            a stylised picture of the same ground. GeoRaksha's job ends at the
+            alert — it watches the fence and speaks the moment something crosses
+            or goes quiet. Acting on the alert is still a person's job.</p>
+        </article>
       </div>
     </div>
   </section>
