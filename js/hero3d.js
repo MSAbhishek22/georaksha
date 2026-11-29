@@ -1,11 +1,17 @@
-/* GeoRaksha — 3D geofence terrain (hero).
+/* GeoRaksha — 3D geofence terrain (the stage).
  * Classic script, Three.js r160 UMD from jsDelivr (window.THREE).
  * Auto-inits on first load. Drag to rotate. One still frame under
- * prefers-reduced-motion (or the page's Reduce motion toggle);
- * pauses off-screen. Guarded no-op if the CDN or WebGL is
- * unavailable. This is a stylised picture of the watch floor — the
- * live map below runs on the labelled sample stream; nothing here
- * is live data. Engine, adapters and sample stream are untouched. */
+ * prefers-reduced-motion (or the page's Animation toggle); pauses
+ * off-screen. Guarded no-op if the CDN or WebGL is unavailable.
+ *
+ * SIGNATURE MOMENT (Design Constitution §12): the terrain answers the
+ * product's real events. app.js dispatches a 'georaksha:alert' window
+ * event for every alert the engine raises from the stream; when one
+ * lands, the fence line flashes the event's colour and a ripple ring
+ * lands on the ground at that zone. There is NO decorative pulse —
+ * red fires only when an event earns it. This is a stylised picture
+ * of the watch floor; the live map below runs on the labelled sample
+ * stream. Engine, adapters and sample stream are untouched. */
 (function () {
   'use strict';
   var canvas = document.getElementById('hero3d');
@@ -22,7 +28,7 @@
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  camera.position.set(0, 5.0, 6.4);
+  camera.position.set(0, 5.2, 6.9);
   camera.lookAt(0, 0, 0);
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
   var key = new THREE.DirectionalLight(0xffe6b0, 1.2);
@@ -30,7 +36,7 @@
   scene.add(key);
 
   var world = new THREE.Group();
-  world.scale.set(1.3, 1, 1.3);
+  world.scale.set(1.55, 1, 1.55);
   scene.add(world);
 
   /* Extruded ground plane + grid. */
@@ -71,7 +77,9 @@
     [-2.6, -1.4], [-0.6, -1.9], [1.8, -1.2], [2.7, 0.4],
     [1.4, 1.7], [-1.2, 1.8], [-2.8, 0.6]
   ];
-  var wallMat = new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+  var FENCE_AMBER = new THREE.Color(0xffc84d);
+  var WALL_AMBER = 0xffb020;
+  var wallMat = new THREE.MeshBasicMaterial({ color: WALL_AMBER, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
   var edgeMat = new THREE.LineBasicMaterial({ color: 0xffc84d });
   var topPts = [];
   fencePts.forEach(function (p, i) {
@@ -93,10 +101,11 @@
     new THREE.BufferGeometry().setFromPoints(topPts), edgeMat
   ));
   /* Fence corner posts. */
+  var postMat = new THREE.MeshBasicMaterial({ color: 0xffc84d });
   fencePts.forEach(function (p) {
     var post = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffc84d })
+      postMat
     );
     post.position.set(p[0], 0.45, p[1]);
     world.add(post);
@@ -119,19 +128,86 @@
     assets.push({ mesh: dot, def: d });
   });
 
-  /* Red breach pulse at the north-east fence corner. */
-  var breach = new THREE.Group();
-  breach.position.set(2.7, 0.05, 0.4);
-  var breachRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.18, 0.3, 40),
-    new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-  );
-  breachRing.rotation.x = -Math.PI / 2;
-  breach.add(breachRing);
-  var breachLight = new THREE.PointLight(0xff3b30, 8, 6);
-  breachLight.position.y = 0.6;
-  breach.add(breachLight);
-  world.add(breach);
+  /* ---- Event reaction: ripple pool + fence flash + one event light ---- */
+  var EVENT_COLORS = {
+    EXIT: 0xff3b30, SILENCE: 0xff3b30,
+    ENTER: 0x3ddc97, RECOVERED: 0x3ddc97
+  };
+  /* Where each zone sits on the stylised ground. 'yard' is the fenced
+   * polygon itself (its centroid); 'depot' is the north-east corner the
+   * sample stream's traffic circles; a user-drawn zone lands on the
+   * fence vertex its id hashes to. Asset-level events (no zone) land
+   * on the depot corner for silence, the yard otherwise. */
+  var ZONE_SPOTS = { yard: [-0.2, 0.0], depot: [2.7, 0.4] };
+  function spotFor(detail) {
+    if (detail.zoneId && ZONE_SPOTS[detail.zoneId]) return ZONE_SPOTS[detail.zoneId];
+    if (detail.zoneId) {
+      var h = 0;
+      for (var i = 0; i < detail.zoneId.length; i++) h = (h * 31 + detail.zoneId.charCodeAt(i)) >>> 0;
+      return fencePts[h % fencePts.length];
+    }
+    return detail.type === 'SILENCE' ? ZONE_SPOTS.depot : ZONE_SPOTS.yard;
+  }
+
+  var ripples = [];
+  for (var ri = 0; ri < 3; ri++) {
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.3, 40),
+      new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    ring.visible = false;
+    world.add(ring);
+    ripples.push({ mesh: ring, start: -1 });
+  }
+  var rippleSeq = 0;
+  var eventLight = new THREE.PointLight(0xff3b30, 0, 7);
+  eventLight.position.y = 0.7;
+  world.add(eventLight);
+
+  /* Fence flash state: { color: THREE.Color, until: seconds } */
+  var flash = null;
+  var FLASH_SECONDS = 1.5;
+
+  function reactToAlert(detail) {
+    if (!detail || !EVENT_COLORS.hasOwnProperty(detail.type)) return;
+    var color = new THREE.Color(EVENT_COLORS[detail.type]);
+    var spot = spotFor(detail);
+    var now = clock.getElapsedTime();
+    flash = { color: color, hex: EVENT_COLORS[detail.type], until: now + FLASH_SECONDS };
+    eventLight.color.copy(color);
+    eventLight.position.x = spot[0];
+    eventLight.position.z = spot[1];
+    if (motionReduced()) {
+      /* Motion off: the reaction becomes a steady state — the fence
+       * holds the event colour and a still ring marks the ground —
+       * until the next event replaces it. Nothing animates. */
+      edgeMat.color.copy(color);
+      postMat.color.copy(color);
+      var r0 = ripples[0];
+      r0.mesh.material.color.copy(color);
+      r0.mesh.position.x = spot[0];
+      r0.mesh.position.z = spot[1];
+      r0.mesh.scale.set(2.2, 2.2, 1);
+      r0.mesh.material.opacity = 0.75;
+      r0.mesh.visible = true;
+      eventLight.intensity = 5;
+      frame();
+      return;
+    }
+    var r = ripples[rippleSeq % ripples.length];
+    rippleSeq += 1;
+    r.mesh.material.color.copy(color);
+    r.mesh.position.x = spot[0];
+    r.mesh.position.z = spot[1];
+    r.start = now;
+    r.mesh.visible = true;
+    kick();
+  }
+  window.addEventListener('georaksha:alert', function (ev) { reactToAlert(ev.detail); });
+  /* Test/debug hook: lets the interaction test prove the reaction fired. */
+  window.__georakshaAlertHook = reactToAlert;
 
   var rotY = 0, targetRotY = 0, dragging = false, lastX = 0;
   canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
@@ -144,6 +220,8 @@
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  /* Buffer is sized from the CANVAS element itself (clientWidth/Height),
+   * never from a wrapper — a wrapper-sized buffer squashes the scene. */
   function resize() {
     var w = canvas.clientWidth || 800, h = canvas.clientHeight || 360;
     renderer.setSize(w, h, false);
@@ -151,6 +229,7 @@
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
   resize();
 
   var visible = true;
@@ -172,12 +251,33 @@
       a.mesh.position.x = Math.cos(ang) * a.def.r * 0.9;
       a.mesh.position.z = Math.sin(ang) * a.def.r * 0.62;
     });
-    /* Breach pulse: a ring that grows and fades every ~4 seconds. */
-    var cycle = (t % 4) / 4;
-    var s = 1 + cycle * 4;
-    breachRing.scale.set(s, s, 1);
-    breachRing.material.opacity = 0.9 * (1 - cycle);
-    breachLight.intensity = 8 * (1 - cycle) + 1;
+    /* Ripples: each expands and fades over 1.5 s from its event. */
+    ripples.forEach(function (r) {
+      if (r.start < 0) return;
+      var cyc = (t - r.start) / 1.5;
+      if (cyc >= 1) { r.start = -1; r.mesh.visible = false; return; }
+      var s = 1 + cyc * 4;
+      r.mesh.scale.set(s, s, 1);
+      r.mesh.material.opacity = 0.9 * (1 - cyc);
+    });
+    /* Fence flash: hold the event colour, then settle back to amber. */
+    if (!motionReduced()) {
+      if (flash && t < flash.until) {
+        var k = 1 - (flash.until - t) / FLASH_SECONDS; /* 0 -> 1 */
+        edgeMat.color.copy(flash.color);
+        postMat.color.copy(flash.color);
+        wallMat.color.setHex(flash.hex);
+        wallMat.opacity = 0.16 + 0.2 * Math.sin(k * Math.PI);
+        eventLight.intensity = 9 * Math.sin(k * Math.PI);
+      } else {
+        flash = null;
+        edgeMat.color.copy(FENCE_AMBER);
+        postMat.color.copy(FENCE_AMBER);
+        wallMat.color.setHex(WALL_AMBER);
+        wallMat.opacity = 0.16;
+        eventLight.intensity = 0;
+      }
+    }
     renderer.render(scene, camera);
     if (!motionReduced() && visible && !document.hidden) raf = requestAnimationFrame(frame);
   }

@@ -50,6 +50,8 @@
   var alertCounts = { ENTER: 0, EXIT: 0, SILENCE: 0, RECOVERED: 0 };
   var lastZoneAlert = {};      // zoneId -> 'EXIT' (cleared by a later ENTER)
   var feedFilter = 'ALL';      // hero filter chips: ALL | ENTER | EXIT | SILENCE | RECOVERED
+  var zoneFilter = 'ALL';      // zone chips: ALL | zoneId — filters both feeds + the 2D map
+  var mapPulse = { zoneId: null, until: 0 }; // feed-row click -> zone outline pulse on the map
   var silenceMs = 20000;
   var running = false;
   var drawMode = 'idle';       // 'idle' | 'polygon' | 'circle'
@@ -191,15 +193,34 @@
     var text = alertText(alert);
     var cls = alert.type.toLowerCase();
 
+    // The zone this event belongs to: ENTER/EXIT carry one; SILENCE and
+    // RECOVERED are asset-level, so resolve the zone the asset is inside.
+    var rowZone = alert.zoneId || '';
+    if (!rowZone && monitor) {
+      var za2 = monitor.state().assets[alert.assetId];
+      if (za2 && za2.insideZones.length) rowZone = za2.insideZones[0];
+    }
+
+    // Signature moment (Constitution §12): the terrain answers the event.
+    // hero3d.js listens and flashes the fence + lands a ripple at the zone.
+    try {
+      window.dispatchEvent(new CustomEvent('georaksha:alert', {
+        detail: { type: alert.type, zoneId: rowZone, zoneName: alert.zoneName || '', assetId: alert.assetId, ts: alert.ts }
+      }));
+    } catch (e) { /* older browsers: the feeds still carry the event */ }
+
     // watch-floor feed
     var empty = feedEl.querySelector('.feed-empty');
     if (empty) empty.remove();
     var div = document.createElement('div');
     div.className = 'alert ' + cls;
     div.setAttribute('data-type', alert.type);
+    div.setAttribute('data-zone', rowZone);
+    div.setAttribute('title', 'Find this zone on the map');
     div.innerHTML = '<div class="ahead"><span class="stamp ' + cls + '">' +
       alert.type + '</span><span class="atime">' + fmtTime(alert.ts) + '</span></div>' +
       '<div class="atext">' + text + '</div>';
+    div.addEventListener('click', function () { pulseZone(rowZone); });
     feedEl.prepend(div);
     while (feedEl.children.length > 60) feedEl.removeChild(feedEl.lastChild);
 
@@ -210,10 +231,13 @@
       var row = document.createElement('div');
       row.className = 'hrow ' + cls;
       row.setAttribute('data-type', alert.type);
+      row.setAttribute('data-zone', rowZone);
+      row.setAttribute('title', 'Find this zone on the map');
       row.innerHTML = '<span class="stamp ' + cls + '">' + alert.type + '</span>' +
         '<span class="htext">' + text + '</span>' +
         '<span class="hstate">' + alertStateWord(alert) + '</span>' +
         '<span class="atime">' + fmtTime(alert.ts) + '</span>';
+      row.addEventListener('click', function () { pulseZone(rowZone); });
       heroFeedEl.prepend(row);
       while (heroFeedEl.children.length > 30) heroFeedEl.removeChild(heroFeedEl.lastChild);
     }
@@ -259,7 +283,45 @@
       Array.prototype.forEach.call(list.children, function (row) {
         var t = row.getAttribute && row.getAttribute('data-type');
         if (!t) return;
-        row.style.display = (feedFilter === 'ALL' || t === feedFilter) ? '' : 'none';
+        var z = row.getAttribute('data-zone') || '';
+        var kindOk = (feedFilter === 'ALL' || t === feedFilter);
+        var zoneOk = (zoneFilter === 'ALL' || z === zoneFilter);
+        row.style.display = (kindOk && zoneOk) ? '' : 'none';
+      });
+    });
+  }
+
+  // ---------- zone filter chips + map pulse ----------
+  function pulseZone(zoneId) {
+    if (!zoneId) return;
+    mapPulse = { zoneId: zoneId, until: Date.now() + 1800 };
+  }
+
+  var zoneChipsSig = '';
+  function renderZoneChips() {
+    var host = $('zoneChips');
+    if (!host) return;
+    if (zoneFilter !== 'ALL' && !zones.some(function (z) { return z.id === zoneFilter; })) {
+      zoneFilter = 'ALL';
+    }
+    // renderZoneList runs on every stream event; rebuilding the chips
+    // each time would drop a click or keyboard focus mid-interaction.
+    // Rebuild only when the zone set or the selection actually changed.
+    var sig = zoneFilter + '|' + zones.map(function (z) { return z.id + ':' + z.name; }).join('|');
+    if (sig === zoneChipsSig) return;
+    zoneChipsSig = sig;
+    var html = '<button class="zchip" data-zone="ALL" aria-pressed="' +
+      (zoneFilter === 'ALL' ? 'true' : 'false') + '">All zones</button>';
+    zones.forEach(function (z) {
+      html += '<button class="zchip" data-zone="' + esc(z.id) + '" aria-pressed="' +
+        (zoneFilter === z.id ? 'true' : 'false') + '">' + esc(z.name) + '</button>';
+    });
+    host.innerHTML = html;
+    host.querySelectorAll('.zchip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        zoneFilter = chip.getAttribute('data-zone');
+        renderZoneChips();
+        applyFilter();
       });
     });
   }
@@ -296,6 +358,7 @@
     var el = $('zoneList');
     if (!zones.length) {
       el.innerHTML = '<p class="feed-empty">No zones yet. Draw one on the map.</p>';
+      renderZoneChips();
       return;
     }
     el.innerHTML = zones.map(function (z) {
@@ -315,6 +378,7 @@
         renderZoneList();
       });
     });
+    renderZoneChips();
   }
 
   function renderAssets() {
@@ -398,9 +462,18 @@
       var state = 'neutral';
       if (anySilent || lastZoneAlert[z.id] === 'EXIT') state = 'breach';
       else if (insideIds.length) state = 'quiet';
+      // zone filter dims every zone but the selected one
+      var dimmed = zoneFilter !== 'ALL' && z.id !== zoneFilter;
+      if (dimmed) ctx.globalAlpha = 0.28;
       if (state === 'breach') drawZone(z, 'rgba(229,72,77,0.12)', '#e5484d', '#ff9d9f', ' · BREACH');
       else if (state === 'quiet') drawZone(z, 'rgba(52,211,153,0.12)', '#34d399', '#34d399', ' · ALL QUIET');
       else drawZone(z, 'rgba(45,212,191,0.13)', '#2dd4bf', 'rgba(45,212,191,0.95)', '');
+      if (dimmed) ctx.globalAlpha = 1;
+      // feed-row click: pulse this zone's outline so the eye finds it
+      if (mapPulse.zoneId === z.id && now < mapPulse.until) {
+        zonePath(z);
+        ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 4; ctx.stroke();
+      }
     });
     // draft polygon
     if (drawMode === 'polygon' && draftPoints.length) {
@@ -456,7 +529,7 @@
     });
   }
 
-  function drawZone(z, fill, stroke, labelColor, labelSuffix) {
+  function zonePath(z) {
     ctx.beginPath();
     if (z.type === 'polygon') {
       z.points.forEach(function (p, idx) {
@@ -468,6 +541,10 @@
       var c = project(z.center);
       ctx.arc(c.x, c.y, metresToPxY(z.radiusM), 0, Math.PI * 2);
     }
+  }
+
+  function drawZone(z, fill, stroke, labelColor, labelSuffix) {
+    zonePath(z);
     ctx.fillStyle = fill; ctx.fill();
     ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
     // zone label
@@ -514,6 +591,7 @@
       latest.clear(); trails.clear();
       alertCounts = { ENTER: 0, EXIT: 0, SILENCE: 0, RECOVERED: 0 };
       lastZoneAlert = {};
+      zoneFilter = 'ALL';
       feedEl.innerHTML = '<p class="feed-empty">No alerts yet. Alerts appear here the moment the engine sees a crossing or a silence.</p>';
       if (heroFeedEl) heroFeedEl.innerHTML = '<p class="feed-empty">No alerts yet. The first crossing or silence will appear here.</p>';
       if (stageTickerEl) stageTickerEl.textContent = 'Waiting for the first event…';

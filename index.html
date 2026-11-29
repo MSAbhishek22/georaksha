@@ -10,144 +10,74 @@
 </head>
 <body>
 
-<header class="site">
-  <div class="wrap header-in">
-    <span class="wordmark display">GeoRaksha<span class="dot">.</span></span>
-    <span class="chip" id="sourceChip">Source: starting…</span>
-    <span class="team-name">Team CFG-5RZN</span>
-    <span class="header-spacer"></span>
-    <span class="watch-state" id="watchState"><span class="watch-dot" aria-hidden="true"></span><span id="watchLabel">Watching</span></span>
-    <span class="hdr-clock" id="hdrClock">--:--:--</span>
-    <button class="toggle" id="motionBtn" aria-pressed="false" title="Turn page animation (reveals and motion effects) on or off">Animation: On</button>
-  </div>
-</header>
+<!-- ======== SCREEN ONE: THE TERRITORY ITSELF ========
+     Map-first immersive stage (Design Constitution §7): the 3D terrain
+     fills the screen; wordmark, honesty chip, clock, live readouts and
+     the field-log rail ride on it as instrument chrome. -->
+<section class="stage" aria-label="GeoRaksha watch floor — 3D terrain">
+  <canvas id="hero3d" aria-label="3D geofence terrain: fenced ground with moving assets; the fence flashes and a ripple lands on the zone when an alert fires"></canvas>
 
-<main>
-  <!-- HERO -->
-  <section class="hero">
-    <div class="wrap">
-      <div class="hero-head">
-        <div class="hero-copy">
-          <p class="kicker">Geofencing · Real-time alerts</p>
-          <h1>A fence you cannot see, <em>watched all night.</em></h1>
-          <p class="lede">Draw a fence on the map. The moment a vehicle or a person crosses
-            it — or goes silent — you get an alert.</p>
-          <div class="hero-actions">
-            <a class="btn primary" href="#watchfloor">Open the watch floor</a>
-            <a class="btn" href="#how">How it works</a>
-          </div>
-        </div>
-        <div class="stat-strip" role="group" aria-label="Live watch numbers">
-          <div class="stat-cell"><span class="stat-num" id="statZones">0</span><span class="stat-lab">Zones armed</span></div>
-          <div class="stat-cell"><span class="stat-num" id="statAssets">0</span><span class="stat-lab">Assets reporting</span></div>
-          <div class="stat-cell"><span class="stat-num" id="statSilent">0</span><span class="stat-lab">Silent now</span></div>
-          <div class="stat-cell"><span class="stat-num" id="statAlerts">0</span><span class="stat-lab">Alerts tonight</span></div>
-          <p class="stat-note">Live from the sample stream running on this page.</p>
-        </div>
-      </div>
-      <div class="hero3d-wrap">
-        <canvas id="hero3d" aria-label="3D geofence terrain: fenced ground with moving assets and a red breach pulse"></canvas>
+  <header class="chrome-top">
+    <div class="plate">
+      <p class="plate-brand">
+        <span class="wordmark">GeoRaksha<span class="dot">.</span></span>
+        <span class="plate-team">Configure 2026 · Team CFG-5RZN</span>
+      </p>
+      <h1>A fence you cannot see, <em>watched all night.</em></h1>
+      <p class="plate-sub">Draw a fence on the map. The moment a vehicle or a person
+        crosses it — or goes silent — you get an alert.</p>
+      <div class="plate-actions">
+        <a class="btn primary" href="#watchfloor">Open the watch floor</a>
+        <a class="btn ghost" href="#how">How it works</a>
         <span class="stage-chip">Stylised 3D — sample stream, not live data · Drag to look around</span>
-        <p class="stage-ticker" id="stageTicker">Waiting for the first event…</p>
       </div>
+    </div>
+    <div class="cluster">
+      <span class="chip" id="sourceChip">Source: starting…</span>
+      <span class="watch-state" id="watchState"><span class="watch-dot" aria-hidden="true"></span><span id="watchLabel">Watching</span></span>
+      <span class="hdr-clock" id="hdrClock">--:--:--</span>
+      <button class="toggle" id="motionBtn" aria-pressed="false" title="Turn page animation (reveals and motion effects) on or off">Animation: On</button>
+    </div>
+  </header>
+
+  <aside class="rail" aria-label="Live alert log">
+    <div class="rail-head">
+      <h2 class="rail-title">Field log — live alerts</h2>
       <div class="filter-row" role="group" aria-label="Filter alerts by kind">
-        <span class="filter-lab">Show alerts:</span>
         <button class="fchip" data-filter="ALL" aria-pressed="true">All</button>
         <button class="fchip enter" data-filter="ENTER" aria-pressed="false">Enter</button>
         <button class="fchip exit" data-filter="EXIT" aria-pressed="false">Exit</button>
         <button class="fchip silence" data-filter="SILENCE" aria-pressed="false">Silence</button>
         <button class="fchip recovered" data-filter="RECOVERED" aria-pressed="false">Recovered</button>
       </div>
-      <div class="hero-feed">
-        <div class="hero-feed-head">
-          <h3>Live alerts</h3>
-          <span class="hero-feed-note">Newest first — the same feed as the watch floor below</span>
-        </div>
-        <div class="feed hero-feed-list" id="heroFeed">
-          <p class="feed-empty">No alerts yet. The first crossing or silence will appear here.</p>
-        </div>
+      <div class="zfilter-row" role="group" aria-label="Filter by zone">
+        <span class="filter-lab">Zone</span>
+        <span class="zchips" id="zoneChips"></span>
       </div>
+      <p class="rail-note">Newest first — the same feed as the watch floor below.
+        Click a line to find its zone on the map.</p>
     </div>
-  </section>
-
-  <!-- PROBLEM -->
-  <section id="problem">
-    <div class="wrap">
-      <p class="kicker reveal">The problem</p>
-      <h2 class="section-title reveal">Boundaries exist. Watching them does not.</h2>
-      <p class="section-lede reveal">Every yard, depot and site has a boundary. What it rarely
-        has is a pair of eyes on that boundary at 2 a.m.</p>
-      <div class="cards">
-        <article class="card reveal">
-          <span class="num">01</span>
-          <h3>Fences on paper</h3>
-          <p>A site boundary usually lives in a register, or in a guard's head. Nobody can
-            watch every gate, all night, without blinking — and nobody should have to.</p>
-        </article>
-        <article class="card reveal">
-          <span class="num">02</span>
-          <h3>Crossings nobody sees</h3>
-          <p>A truck leaves the yard at 2 a.m. The log book finds out at 9. By then the
-            question is not where it went, but why nobody knew when it left.</p>
-        </article>
-        <article class="card reveal">
-          <span class="num">03</span>
-          <h3>Silence looks like safety</h3>
-          <p>A tracker that stops reporting looks exactly like one that is standing still.
-            The gap is only noticed when someone goes looking for it.</p>
-        </article>
-      </div>
+    <div class="feed rail-list" id="heroFeed">
+      <p class="feed-empty">No alerts yet. The first crossing or silence will appear here.</p>
     </div>
-  </section>
+  </aside>
 
-  <!-- SOLUTION -->
-  <section id="how">
-    <div class="wrap">
-      <p class="kicker reveal">The solution</p>
-      <h2 class="section-title reveal">How GeoRaksha watches</h2>
-      <p class="section-lede reveal">Three steps, and no step is a person watching a screen.</p>
-      <div class="cards">
-        <article class="card reveal">
-          <span class="num">Step 1</span>
-          <h3>Draw the fence</h3>
-          <p>Draw a polygon on the map, or drop a circle with a radius. That is the whole
-            setup — no code, no coordinates typed by hand.</p>
-        </article>
-        <article class="card reveal">
-          <span class="num">Step 2</span>
-          <h3>The engine checks every report</h3>
-          <p>Each position report is tested against every fence with real geometry —
-            point-in-polygon for drawn zones, true distance for circles. Not estimates.</p>
-        </article>
-        <article class="card reveal">
-          <span class="num">Step 3</span>
-          <h3>Alerts the moment it happens</h3>
-          <p>Enter, exit, silence, recovered. The alert is raised by the same event that
-            crossed the line — not by a summary written at the end of a shift.</p>
-        </article>
-      </div>
-
-      <div class="pipeline reveal" aria-label="How GeoRaksha is built">
-        <div class="pipe-step"><b>Position stream</b><span>Reports land one by one, each with a place and a time.</span></div>
-        <span class="pipe-arrow" aria-hidden="true">→</span>
-        <div class="pipe-step"><b>Geofence engine</b><span>Every report is checked against every zone.</span></div>
-        <span class="pipe-arrow" aria-hidden="true">→</span>
-        <div class="pipe-step"><b>Alert rules</b><span>Crossings and silences become alerts, once each.</span></div>
-        <span class="pipe-arrow" aria-hidden="true">→</span>
-        <div class="pipe-step"><b>Watch floor</b><span>The map and the alert feed you see below.</span></div>
-      </div>
-
-      <p class="section-lede reveal" style="margin-top:26px">At Configure 2026 the position
-        stream comes from the organisers' Condense data generator, and the pipeline runs on
-        Condense. This public page runs the same engine on a clearly labelled sample stream
-        so the watch floor can be tried right now. Swapping the source is one config block —
-        the engine and the alerts do not change.</p>
+  <div class="instruments">
+    <div class="inst-bar" role="group" aria-label="Live watch numbers">
+      <div class="inst"><span class="inst-num" id="statZones">0</span><span class="inst-lab">Zones armed</span></div>
+      <div class="inst"><span class="inst-num" id="statAssets">0</span><span class="inst-lab">Assets reporting</span></div>
+      <div class="inst"><span class="inst-num" id="statSilent">0</span><span class="inst-lab">Silent now</span></div>
+      <div class="inst"><span class="inst-num" id="statAlerts">0</span><span class="inst-lab">Alerts tonight</span></div>
     </div>
-  </section>
+    <p class="stage-ticker" id="stageTicker">Waiting for the first event…</p>
+    <p class="inst-note">Live from the sample stream running on this page.</p>
+  </div>
+</section>
 
-  <!-- THE APP -->
-  <section id="watchfloor">
-    <div class="wrap">
+<main>
+  <!-- THE APP — the terrain's companion instruments -->
+  <section id="watchfloor" class="band">
+    <div class="wrap-wide">
       <p class="kicker">Live demo</p>
       <h2 class="section-title">The watch floor</h2>
       <p class="section-lede">Running now, on the sample stream. Two zones are already drawn.
@@ -234,9 +164,84 @@
     </div>
   </section>
 
+  <!-- PROBLEM -->
+  <section id="problem" class="band">
+    <div class="wrap-wide">
+      <p class="kicker reveal">The problem</p>
+      <h2 class="section-title reveal">Boundaries exist. Watching them does not.</h2>
+      <p class="section-lede reveal">Every yard, depot and site has a boundary. What it rarely
+        has is a pair of eyes on that boundary at 2 a.m.</p>
+      <div class="cards">
+        <article class="card reveal">
+          <span class="num">01</span>
+          <h3>Fences on paper</h3>
+          <p>A site boundary usually lives in a register, or in a guard's head. Nobody can
+            watch every gate, all night, without blinking — and nobody should have to.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">02</span>
+          <h3>Crossings nobody sees</h3>
+          <p>A truck leaves the yard at 2 a.m. The log book finds out at 9. By then the
+            question is not where it went, but why nobody knew when it left.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">03</span>
+          <h3>Silence looks like safety</h3>
+          <p>A tracker that stops reporting looks exactly like one that is standing still.
+            The gap is only noticed when someone goes looking for it.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SOLUTION -->
+  <section id="how" class="band">
+    <div class="wrap-wide">
+      <p class="kicker reveal">The solution</p>
+      <h2 class="section-title reveal">How GeoRaksha watches</h2>
+      <p class="section-lede reveal">Three steps, and no step is a person watching a screen.</p>
+      <div class="cards">
+        <article class="card reveal">
+          <span class="num">Step 1</span>
+          <h3>Draw the fence</h3>
+          <p>Draw a polygon on the map, or drop a circle with a radius. That is the whole
+            setup — no code, no coordinates typed by hand.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">Step 2</span>
+          <h3>The engine checks every report</h3>
+          <p>Each position report is tested against every fence with real geometry —
+            point-in-polygon for drawn zones, true distance for circles. Not estimates.</p>
+        </article>
+        <article class="card reveal">
+          <span class="num">Step 3</span>
+          <h3>Alerts the moment it happens</h3>
+          <p>Enter, exit, silence, recovered. The alert is raised by the same event that
+            crossed the line — not by a summary written at the end of a shift.</p>
+        </article>
+      </div>
+
+      <div class="pipeline reveal" aria-label="How GeoRaksha is built">
+        <div class="pipe-step"><b>Position stream</b><span>Reports land one by one, each with a place and a time.</span></div>
+        <span class="pipe-arrow" aria-hidden="true">→</span>
+        <div class="pipe-step"><b>Geofence engine</b><span>Every report is checked against every zone.</span></div>
+        <span class="pipe-arrow" aria-hidden="true">→</span>
+        <div class="pipe-step"><b>Alert rules</b><span>Crossings and silences become alerts, once each.</span></div>
+        <span class="pipe-arrow" aria-hidden="true">→</span>
+        <div class="pipe-step"><b>Watch floor</b><span>The map and the alert feed you see below.</span></div>
+      </div>
+
+      <p class="section-lede reveal" style="margin-top:26px">At Configure 2026 the position
+        stream comes from the organisers' Condense data generator, and the pipeline runs on
+        Condense. This public page runs the same engine on a clearly labelled sample stream
+        so the watch floor can be tried right now. Swapping the source is one config block —
+        the engine and the alerts do not change.</p>
+    </div>
+  </section>
+
   <!-- OUTCOME -->
-  <section id="outcome">
-    <div class="wrap">
+  <section id="outcome" class="band">
+    <div class="wrap-wide">
       <p class="kicker reveal">The outcome</p>
       <h2 class="section-title reveal">Checked, not claimed</h2>
       <p class="section-lede reveal">What is already true of this build, before the Condense
@@ -268,7 +273,7 @@
 </main>
 
 <footer class="site">
-  <div class="wrap">
+  <div class="wrap-wide">
     <p><strong>GeoRaksha</strong> — built by Team CFG-5RZN for Configure 2026 (Bosch).
       Problem statement: “Geofencing and Real-Time Alerts”.</p>
     <p class="fine">The map is a schematic plot, not a street map. Positions on this public
