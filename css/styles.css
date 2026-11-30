@@ -339,6 +339,23 @@ canvas#map {
 }
 .stat p { margin: 6px 0 0; color: var(--dim); font-size: 13px; }
 
+/* one breach, followed — the captioned walk */
+.walk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.beat {
+  margin: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-m); overflow: hidden;
+}
+.beat img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+.beat figcaption { padding: 14px 16px 16px; }
+.beat .bnum {
+  font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+  color: var(--signal); display: block; margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.beat h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.beat p { margin: 0; color: var(--dim); font-size: 13px; }
+.walk-note { color: var(--muted); font-size: 12px; max-width: 78ch; margin: 16px 0 0; }
+
 /* footer */
 footer.site { border-top: 1px solid var(--line); padding: 36px 0 52px; }
 footer.site p { color: var(--dim); font-size: 13px; max-width: 68ch; }
@@ -414,4 +431,12 @@ html[data-motion="reduced"] .watch-dot { animation: none !important; }
   .ticker { white-space: normal; overflow: visible; text-overflow: clip; }
   .band { padding: 44px 0; }
   h2.section-title { font-size: 22px; }
+}
+
+/* the walk: four beats across, two on tablet, one on phone */
+@media (max-width: 1020px) {
+  .walk { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 833px) {
+  .walk { grid-template-columns: 1fr; }
 }
